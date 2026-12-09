@@ -1,5 +1,6 @@
-import { isStrOrNum, isArray, Update } from "../shared/utils";
-import createFiber from "./ReactFiber";
+import { isStrOrNum, isArray } from "../../shared/utils";
+import { Update } from "../fiber/ReactFiberFlags";
+import createFiber from "../fiber/ReactFiber";
 import {
 	sameNode,
 	placeChild,

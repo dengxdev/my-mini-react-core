@@ -3,7 +3,7 @@
  */
 
 import { push, pop, peek } from "./SchedulerMinHeap";
-import { getCurrentTime } from "../shared/utils";
+import { getCurrentTime } from "../shared/time";
 /** @type {Array<Object>} 任务队列 */
 const taskQueue = [];
 /** @type {number} 任务 id 计数器 */

@@ -3,7 +3,7 @@ import {
 	useState,
 	useReducer,
 	flushSync,
-} from "./lib/react/ReactHooks";
+} from "./lib/react";
 
 function App({ id }) {
 	const [count, setCount] = useState(0);

@@ -10,7 +10,7 @@
 - Diff 算法为什么是 O(n) 而不是 O(n³)？
 - `useEffect` 和 `useLayoutEffect` 的执行时机差在哪？
 
-所以我决定删掉 `node_modules/react`，自己写一个能跑起来的版本。过程中对照 React 18 源码，把大概 1800 行核心逻辑拆成了 Scheduler、Reconciler、Renderer 三层。写完之后回头看官方源码，终于能看懂了。
+所以我决定删掉 `node_modules/react`，自己写一个能跑起来的版本。过程中对照 React 18 源码，把大概 2300 行核心逻辑拆成了 Scheduler、Reconciler、Renderer 三层。写完之后回头看官方源码，终于能看懂了。
 
 ## 实现了什么
 
@@ -43,36 +43,86 @@
 - Fragment
 - Host Component（原生 DOM 标签）
 
-### 6. Lane 模型简化版
+### 6. 分层与宿主抽象
+- **reconciler 零 DOM 依赖**：所有宿主操作经 `ReactFiberHostConfig` 契约委托给 renderer
+- 依赖方向单向：`renderer → reconciler → scheduler / shared`
+- 分层约束由 ESLint 强制校验（reconciler 内出现 `document` 等宿主 API 直接报错）
+
+### 7. Lane 模型简化版
 - 定义 `SyncLane`（同步，不可打断）和 `DefaultLane`（默认，可调度）
 - `flushSync` 期间自动升级为 SyncLane，直接同步执行 workloop
 - workloop 中预留 `shouldInterrupt` 钩子，支持高优先级打断低优先级渲染的代码路径
 
 ## 项目结构
 
+分层原则：**依赖单向** —— `renderer → reconciler → scheduler / shared`，`react` 只做 API 出口。
+
 ```
 src/lib
-├── react/                    # React 核心 API
-│   ├── React.js              # Component 基类
-│   └── ReactHooks.js         # 全部 Hooks 实现
-├── react-dom/                # DOM 渲染器
-│   └── ReactDom.js
-├── reconciler/               # 协调器（核心中的核心）
-│   ├── ReactFiber.js         # Fiber 节点创建 + createWorkInProgress
-│   ├── ReactFiberWorkLoop.js # 工作循环 + 调度入口 + Lane 分发
-│   ├── ReactFiberBeginWork.js
-│   ├── ReactFiberCompleteWork.js
-│   ├── ReactFiberCommitWork.js
-│   ├── ReactFiberReconciler.js
-│   ├── ReactChildFiber.js    # Diff 算法主逻辑
-│   └── ReactChildFiberAssistant.js
-├── scheduler/                # 调度器
-│   ├── Scheduler.js          # MessageChannel + 时间片
-│   └── SchedulerMinHeap.js   # 任务优先级队列
-└── shared/                   # 工具函数 + 标志位 + Lane 常量
-    ├── batch.js              # 批量更新
-    └── utils.js
+├── react/                        # API 出口层（只 re-export，不含实现）
+│   ├── React.js                  # Component 基类（不依赖 reconciler/renderer）
+│   └── index.js                  # 统一出口：Component + 全部 Hooks
+│
+├── reconciler/                   # 协调器（纯逻辑，零 DOM 依赖）
+│   ├── fiber/                    # Fiber 数据结构
+│   │   ├── ReactFiber.js         # Fiber 节点创建 + createWorkInProgress
+│   │   ├── ReactWorkTags.js      # 组件类型 tag
+│   │   └── ReactFiberFlags.js    # 副作用标记 Placement/Update/Deletion/Passive...
+│   ├── lanes/
+│   │   └── ReactFiberLane.js     # SyncLane / DefaultLane + currentUpdateLane
+│   ├── workloop/                 # 调度入口 + 执行流
+│   │   ├── ReactFiberWorkLoop.js # 工作循环 + 调度入口 + Lane 分发
+│   │   ├── ReactFiberHostConfig.js   # ★ 宿主契约：声明需要 renderer 提供的能力
+│   │   └── ReactFiberClassUpdater.js # 类组件 updater，mount 时注入实例
+│   ├── render/                   # render 阶段（可打断）
+│   │   ├── ReactFiberBeginWork.js
+│   │   ├── ReactFiberCompleteWork.js
+│   │   ├── ReactFiberReconciler.js   # updateHost/Function/ClassComponent
+│   │   ├── ReactChildFiber.js        # Diff 算法主逻辑
+│   │   └── ReactChildFiberAssistant.js
+│   ├── commit/                   # commit 阶段（不可打断）
+│   │   └── ReactFiberCommitWork.js
+│   └── hooks/
+│       └── ReactFiberHooks.js    # 全部 Hooks 实现
+│
+├── renderer/                     # DOM 渲染器（宿主实现）
+│   ├── ReactDom.js               # createRoot / updateContainer + 注入 hostConfig
+│   ├── ReactDOMHostConfig.js     # ★ 组装成契约形状
+│   └── ReactDOMComponent.js      # createInstance / commitUpdate / appendChild / removeChild
+│
+├── scheduler/                    # 调度器
+│   ├── Scheduler.js              # MessageChannel + 5ms 时间片
+│   └── SchedulerMinHeap.js       # 任务优先级队列（小顶堆）
+│
+└── shared/                       # 跨层工具
+    ├── utils.js                  # 类型判断 isStrOrNum / isFn / isArray
+    ├── time.js                   # getCurrentTime（scheduler 专用）
+    └── batch.js                  # 微任务批处理 + flushSync
 ```
+
+### 分层约束由 ESLint 强制
+
+`eslint.config.js` 对 `src/lib/reconciler/**` 启用了 `no-restricted-globals` + `no-restricted-syntax`：
+**reconciler 内出现 `document` / `appendChild` / `removeChild` / `textContent` / `addEventListener` 等宿主 API 会直接报错**，
+必须通过 `ReactFiberHostConfig` 声明的契约委托给 renderer。分层不是靠约定，而是机器可校验的。
+
+> 注：规则用 `no-restricted-syntax`（AST 选择器）而非 `no-restricted-properties`，
+> 因为后者会把 `hostConfig.appendChild(...)` 这类合法调用一并误报。
+
+### HostConfig 契约
+
+reconciler 声明能力，renderer 实现并注入：
+
+| 契约方法 | 调用时机 | DOM 实现 |
+|---|---|---|
+| `createInstance(type, props)` | completeWork | `document.createElement` + 初始属性 |
+| `createTextInstance(text)` | completeWork | `document.createTextNode` |
+| `commitUpdate(instance, prevProps, nextProps)` | commit（`Update` flag） | 差异更新属性 / 事件 |
+| `appendChild(parent, child)` | commit（`Placement` flag） | `parent.appendChild` |
+| `removeChild(parent, child)` | commit（Deletion） | `parent.removeChild` |
+
+注入点：`renderer/ReactDom.js` 模块加载时调用 `setHostConfig(domHostConfig)`。
+未注入时 `getHostConfig()` 会抛出明确错误，而不是产生难以定位的 `undefined` 报错。
 
 ## 架构流程图
 
@@ -117,7 +167,7 @@ flowchart TD
         U --> U1[双缓冲切换: container._reactRootContainer = wipRoot]
         U --> U2[更新类组件实例 _reactInternalFiber 指向新 current]
         U1 --> V[Mutation 子阶段: commitWorker 递归]
-        V --> W[DOM 插入 Placement / 属性更新 Update / 节点删除 Deletion]
+        V --> W[按 flags 委托 hostConfig: appendChild / commitUpdate / removeChild]
         W --> X[Layout 子阶段: commitLifeCycles]
         X --> Y[useLayoutEffect: 先执行旧 cleanup，再执行新 create]
         X --> Z[类组件: componentDidMount / componentDidUpdate]
@@ -136,7 +186,14 @@ pnpm install
 pnpm dev
 ```
 
-`App.jsx` 里可以直接用你自己实现的 React API（项目里我配了 alias，`react` 和 `react-dom` 会指向 `src/lib`）。
+`App.jsx` 里可以直接用你自己实现的 React API，通过相对路径引入：
+
+```jsx
+import { useState, useReducer, flushSync } from "./lib/react";        // API 出口
+import { createRoot } from "./lib/renderer/ReactDom.js";              // DOM 渲染器
+```
+
+JSX 仍由 `@vitejs/plugin-react` 编译（编译期需要官方 `react`），但运行期完全不依赖它。
 
 ## 核心测试
 
@@ -262,13 +319,28 @@ React 源码的做法更精细：它不清空 `updateQueue`，而是在 `process
 
 | 特性 | 本项目 | React 18 源码 |
 |------|--------|---------------|
-| 调度器 | MessageChannel + 时间片 | 同上，但源码还有优先级通道 |
+| 分层 | reconciler 零 DOM 依赖，宿主能力经 `ReactFiberHostConfig` 契约注入（ESLint 强制校验） | `react-reconciler` + 各 renderer 的 `HostConfig`（`$$hostConfig`），契约更完整（含 `insertBefore` / `clearContainer` / 优先级相关回调等） |
+| 调度器 | MessageChannel + 时间片，堆按单一 `expirationTime = now + 5000` 排序 | 同上，但源码有 5 级调度优先级 + 任务过期/饥饿提升机制 |
 | Diff | 两轮遍历 + Map | 基本一致 |
 | 并发模型 | **Lane 模型简化版（SyncLane + DefaultLane + 可打断骨架）** | 完整 Lane 模型 + 31 条优先级位运算 |
-| Hooks | 基础 Hooks | 完整 Hooks + 内部优化 |
+| Hooks | 6 个 API（useState/useReducer/useEffect/useLayoutEffect/useMemo/useCallback） | 完整 Hooks + 内部优化 |
+| 类组件 updater | reconciler 在 mount 时注入 `instance.updater` | 同思路，官方通过 `instance.updater` 注入完整的 `ReactFiberClassUpdateQueue` |
 | WIP 树 / 双缓冲 | 已引入 `createWorkInProgress`；commit 后手动切换 `container._reactRootContainer` 并同步 `stateNode` 与 `updateQueue` | 完整双缓冲 + FiberRoot.current 指针 + 复用池；`createWorkInProgress` 同步 `stateNode` 但不转移 `updateQueue`（由 `processUpdateQueue` 消费后清理） |
 | Suspense | ❌ 未实现 | ✅ |
 | Error Boundary | ❌ 未实现 | ✅ |
+
+### 分层重构记录
+
+原实现中 renderer 职责散落在 `shared/utils.js`（`updateNode`）、`ReactFiberCompleteWork.js`（`document.createElement`）、
+`ReactFiberCommitWork.js`（`appendChild`/`removeChild`）三处，且存在 `reconciler → react → reconciler` 循环依赖
+和 `React.Component._updater` 全局注入。重构后：
+
+1. **常量按职责归位**：flags → `fiber/ReactFiberFlags.js`，lane → `lanes/ReactFiberLane.js`，`getCurrentTime` → `shared/time.js`
+2. **HostConfig 契约**：reconciler 声明所需宿主能力，renderer 实现并显式注入，reconciler 内 DOM API 归零
+3. **Hooks 迁入 reconciler**：`react/ReactHooks.js` → `reconciler/hooks/ReactFiberHooks.js`，`react/index.js` 只做 re-export，循环依赖解除
+4. **updater 实例级注入**：`setState` 改读 `this.updater`，`react` 包不再依赖 reconciler，也不依赖 renderer 是否被 import 过
+5. **reconciler 按阶段分目录**：`fiber/ lanes/ workloop/ render/ commit/ hooks/`，让"render 可打断 / commit 不可打断"在目录上可见
+
 
 ## 后续计划
 

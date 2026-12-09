@@ -1,10 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { renderWithHooks, useEffect, useLayoutEffect } from '../lib/react/ReactHooks.js';
-import {
-  commitHookEffectListMount,
-  commitHookEffectListUnmount,
-} from '../lib/reconciler/ReactFiberCommitWork.js';
-import { Passive, Layout, HasEffect } from '../lib/shared/utils.js';
+import { renderWithHooks, useEffect, useLayoutEffect } from '../lib/reconciler/hooks/ReactFiberHooks.js';
+import { Passive, Layout, HasEffect } from '../lib/reconciler/fiber/ReactFiberFlags.js';
 
 describe('effect cleanup', () => {
   it('useEffect mount 时 effect 应该包含 inst 且 tag 带 HasEffect', () => {

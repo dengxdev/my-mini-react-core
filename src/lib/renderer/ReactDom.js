@@ -1,12 +1,12 @@
-import createFiber from "../reconciler/ReactFiber";
-import scheduleUpdateOnFiber from "../reconciler/ReactFiberWorkLoop";
-import React from "../react/React.js";
+import createFiber from "../reconciler/fiber/ReactFiber";
+import scheduleUpdateOnFiber from "../reconciler/workloop/ReactFiberWorkLoop";
+import { setHostConfig } from "../reconciler/workloop/ReactFiberHostConfig";
+import { domHostConfig } from "./ReactDOMHostConfig";
 
-React.Component._updater = {
-	enqueueSetState(fiber) {
-		scheduleUpdateOnFiber(fiber);
-	},
-};
+// renderer 启动时显式注入宿主实现。
+// 必须放在模块加载阶段且早于任何 render 调用，
+// 这样 reconciler 内部就完全不需要知道 DOM 的存在。
+setHostConfig(domHostConfig);
 
 class ReactDOMRoot {
 	constructor(container) {
@@ -16,7 +16,7 @@ class ReactDOMRoot {
 	/**
 	 * 该方法的职责是将 vnode 树更新到 container 上
 	 * 该方法会调用 updateContainer 方法，updateContainer 方法会创建一个 fiber 对象，
-   * 并将该 fiber 对象挂载到 container 上
+	 * 并将该 fiber 对象挂载到 container 上
 	 * 之后 updateContainer 会调用 scheduleUpdateOnFiber 方法，
    * scheduleUpdateOnFiber 方法会将该 fiber 对象作为参数传入，开始调度更新
 	 * @param {*} children 要挂载到根节点的 vnode 树
@@ -58,6 +58,6 @@ function updateContainer(element, container) {
 	});
 	// 将根 fiber 挂载到 container, 供 scheduleUpdateOnFiber 取到最新的 current
 	container._reactRootContainer = fiber;
-	// 至此，ReactDom 层的职责结束, 后续 update 阶段控制权交由 reconciler 层
+	// 至此，renderer 层的职责结束, 后续 update 阶段控制权交由 reconciler 层
 	scheduleUpdateOnFiber(fiber);
 }

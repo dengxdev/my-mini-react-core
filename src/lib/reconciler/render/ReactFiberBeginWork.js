@@ -4,7 +4,7 @@ import {
   ClassComponent,
   HostComponent,
   Fragment,
-} from "./ReactWorkTags";
+} from "../fiber/ReactWorkTags";
 import {
   updateHostComponent,
   updateFunctionComponent,

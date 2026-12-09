@@ -1,13 +1,13 @@
 // 该文件负责整个 React 的一个执行流
-import beginWork from "./ReactFiberBeginWork";
-import completeWork from "./ReactFiberCompleteWork";
+import beginWork from "../render/ReactFiberBeginWork";
+import completeWork from "../render/ReactFiberCompleteWork";
 import commitWorker, {
 	flushPendingPassiveEffects,
-} from "./ReactFiberCommitWork";
-import scheduleCallback, { shouldYieldToHost } from "../scheduler/Scheduler";
-import { createWorkInProgress } from "./ReactFiber";
-import { NoLane, DefaultLane, SyncLane } from "../shared/utils";
-import { ClassComponent } from "./ReactWorkTags";
+} from "../commit/ReactFiberCommitWork";
+import scheduleCallback, { shouldYieldToHost } from "../../scheduler/Scheduler";
+import { createWorkInProgress } from "../fiber/ReactFiber";
+import { NoLane, DefaultLane, SyncLane } from "../lanes/ReactFiberLane";
+import { ClassComponent } from "../fiber/ReactWorkTags";
 
 /** @type {Object|null} 当前正在进行的工作 fiber 对象（wip = work in progress） */
 let wip = null;

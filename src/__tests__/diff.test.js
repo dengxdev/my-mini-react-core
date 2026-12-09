@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { reconcileChildren } from '../lib/reconciler/ReactChildFiber.js';
-import createFiber from '../lib/reconciler/ReactFiber.js';
-import { Placement, Update, Deletion } from '../lib/shared/utils.js';
+import { reconcileChildren } from '../lib/reconciler/render/ReactChildFiber.js';
+import createFiber from '../lib/reconciler/fiber/ReactFiber.js';
+import { Placement, Update, Deletion } from '../lib/reconciler/fiber/ReactFiberFlags.js';
 
 // 辅助：构造一个 returnFiber，用于测试
 function createReturnFiber(alternateChild = null) {

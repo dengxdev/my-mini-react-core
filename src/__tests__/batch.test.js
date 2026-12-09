@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { enqueueUpdate, flushSync, flushUpdates } from '../lib/shared/batch.js';
+import { enqueueUpdate, flushSync } from '../lib/shared/batch.js';
 
 describe('batch', () => {
   it('同一事件循环内的多次更新应该合并为一次渲染', async () => {

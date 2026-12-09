@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createRoot } from '../lib/react-dom/ReactDom.js';
+import { createRoot } from '../lib/renderer/ReactDom.js';
 import React from '../lib/react/React.js';
 
 describe('double buffering', () => {

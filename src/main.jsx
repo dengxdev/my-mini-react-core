@@ -1,6 +1,6 @@
 // 引入 React 原生库
 // import { createRoot } from "react-dom/client";
-import { createRoot } from "./lib/react-dom/ReactDom.js";
+import { createRoot } from "./lib/renderer/ReactDom.js";
 
 import App from "./App.jsx";
 

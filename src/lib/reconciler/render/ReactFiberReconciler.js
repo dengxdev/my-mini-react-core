@@ -1,5 +1,6 @@
 import { reconcileChildren } from "./ReactChildFiber";
-import { renderWithHooks } from "../react/ReactHooks";
+import { renderWithHooks } from "../hooks/ReactFiberHooks";
+import { classComponentUpdater } from "../workloop/ReactFiberClassUpdater";
 
 /**
  * 更新原生组件 原生组件需要
@@ -39,6 +40,8 @@ export function updateClassComponent(wip) {
     instance = new type(props);
     wip.stateNode = instance;
     instance._reactInternalFiber = wip;
+    // 注入 updater：setState 的调度职责由 reconciler 承担
+    instance.updater = classComponentUpdater;
   } else {
     // update 阶段: 复用实例，更新 props，处理 setState 队列
     instance.props = props;

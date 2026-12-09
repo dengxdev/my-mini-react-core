@@ -2,7 +2,7 @@
  * 该模块是一个辅助文件，为 diff 算法提供一些辅助方法
  */
 
-import { Placement, Deletion } from "../shared/utils";
+import { Placement, Deletion } from "../fiber/ReactFiberFlags";
 
 /**
  * 判断是否为相同

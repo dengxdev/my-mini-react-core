@@ -4,8 +4,8 @@ import {
 	HostComponent,
 	HostText,
 	Fragment,
-} from "./ReactWorkTags";
-import { updateNode } from "../shared/utils";
+} from "../fiber/ReactWorkTags";
+import { getHostConfig } from "../workloop/ReactFiberHostConfig";
 
 /**
  * 完成 fiber 节点的处理，创建 DOM 节点并处理副作用
@@ -42,12 +42,16 @@ export default completeWork;
 
 /**
  * 完成宿主组件的处理，创建 DOM 元素并更新属性
+ *
+ * 这里不直接调用 document.createElement，而是委托给 hostConfig，
+ * 因此 reconciler 不依赖任何具体的宿主环境。
  * @param {Object} wip 工作中的 fiber 节点
  */
 function completeHostComponent(wip) {
 	if (!wip.stateNode) {
-		wip.stateNode = document.createElement(wip.type);
-		updateNode(wip.stateNode, {}, wip.props);
+		const hostConfig = getHostConfig();
+		// 创建实例与初始化属性都由宿主实现负责
+		wip.stateNode = hostConfig.createInstance(wip.type, wip.props);
 	}
 }
 
@@ -57,7 +61,8 @@ function completeHostComponent(wip) {
  */
 function completeHostText(wip) {
 	if (!wip.stateNode) {
-		wip.stateNode = document.createTextNode(wip.props.children);
+		const hostConfig = getHostConfig();
+		wip.stateNode = hostConfig.createTextInstance(wip.props.children);
 	}
 }
 

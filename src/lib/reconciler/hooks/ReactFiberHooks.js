@@ -1,22 +1,25 @@
 /**
  * 该模块用于实现各种 Hooks
+ *
+ * 位置说明：Hooks 虽然是 `react` 包对外暴露的 API，但它的实现依赖
+ * fiber 树、lane 与调度入口，属于 reconciler 的一部分（对齐官方
+ * react-reconciler/src/ReactFiberHooks.js）。
+ * `react` 包只做 re-export，避免 reconciler → react → reconciler 的循环依赖。
  */
-import scheduleUpdateOnFiber from "../reconciler/ReactFiberWorkLoop";
+import scheduleUpdateOnFiber from "../workloop/ReactFiberWorkLoop";
+import { Passive, Layout, HasEffect } from "../fiber/ReactFiberFlags";
 import {
-	Passive,
-	Layout,
-	HasEffect,
 	currentUpdateLane,
 	DefaultLane,
 	SyncLane,
-} from "../shared/utils";
+} from "../lanes/ReactFiberLane";
 import {
 	enqueueUpdate,
 	flushSync as flushSyncImpl,
 	batchedUpdates as batchedUpdatesImpl,
 	isInsideFlushSync,
 	enqueueSyncUpdate,
-} from "../shared/batch";
+} from "../../shared/batch";
 
 /** @type {Object|null} 当前正在渲染的 fiber 对象 */
 let currentlyRenderingFiber = null;
@@ -374,7 +377,7 @@ function dispatchReducerAction(fiber, queue, reducer, action) {
 			// 状态没变，直接 bailout，不调度重新渲染
 			if (Object.is(eagerState, currentState)) return;
 			queue.eagerState = eagerState;
-		} catch (error) {
+		} catch {
 			// suppress error，让它在 render 阶段再次抛出
 		}
 	}

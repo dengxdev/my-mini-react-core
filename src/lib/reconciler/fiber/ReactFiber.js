@@ -1,4 +1,5 @@
-import { NoFlags, isStrOrNum, isFn, isUndefined } from "../shared/utils";
+import { isStrOrNum, isFn, isUndefined } from "../../shared/utils";
+import { NoFlags } from "./ReactFiberFlags";
 import {
 	FunctionComponent,
 	ClassComponent,

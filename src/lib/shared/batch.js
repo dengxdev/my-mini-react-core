@@ -9,8 +9,8 @@
  * 读取 DOM 或同步执行副作用的场景。
  */
 
-import { setCurrentUpdateLane, SyncLane, DefaultLane } from "./utils";
-import scheduleUpdateOnFiber from "../reconciler/ReactFiberWorkLoop";
+import { setCurrentUpdateLane, SyncLane, DefaultLane } from "../reconciler/lanes/ReactFiberLane";
+import scheduleUpdateOnFiber from "../reconciler/workloop/ReactFiberWorkLoop";
 
 /** @type {Array<() => void>} 待执行的更新回调队列 */
 let callbacks = [];

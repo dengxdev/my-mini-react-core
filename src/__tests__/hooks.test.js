@@ -1,5 +1,21 @@
-import { describe, it, expect } from 'vitest';
-import { renderWithHooks, useState, useReducer, useEffect, useLayoutEffect } from '../lib/react/ReactHooks.js';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { renderWithHooks, useState, useReducer, useEffect, useLayoutEffect } from '../lib/reconciler/hooks/ReactFiberHooks.js';
+import { setHostConfig } from '../lib/reconciler/workloop/ReactFiberHostConfig.js';
+
+// 本文件只测 Hooks 的纯逻辑，不涉及真实 DOM。
+// 但 dispatch 会触发调度并最终走到 commit 阶段，需要宿主能力。
+// 这里注入一个 no-op 宿主：既避免依赖 jsdom，
+// 也顺带验证了 reconciler 确实不依赖具体宿主实现（HostConfig 可替换）。
+const noopInstance = { __noop: true };
+beforeAll(() => {
+  setHostConfig({
+    createInstance: () => noopInstance,
+    createTextInstance: () => noopInstance,
+    commitUpdate: () => {},
+    appendChild: () => {},
+    removeChild: () => {},
+  });
+});
 
 describe('hooks', () => {
   it('useState mount 阶段应该返回初始值', () => {
@@ -47,6 +63,10 @@ describe('hooks', () => {
     }
 
     const { dispatch } = Component();
+
+    // 模拟 mount → update 的切换：把本轮构建的 hook 链表挂到 alternate 上，
+    // 否则第二次 render 仍会走 mount 分支（alternate 为 null），重建 queue 导致 update 丢失
+    fiber.alternate = { memoizedState: fiber.memoizedState };
 
     // 模拟 dispatch 一个函数式更新
     dispatch((prev) => prev + 1);

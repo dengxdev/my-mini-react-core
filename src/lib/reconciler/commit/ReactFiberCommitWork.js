@@ -1,18 +1,18 @@
 import {
   Placement,
   Update,
-  updateNode,
   Passive,
   Layout,
   HasEffect,
-} from "../shared/utils";
+} from "../fiber/ReactFiberFlags";
+import { getHostConfig } from "../workloop/ReactFiberHostConfig";
 import {
   FunctionComponent,
   ClassComponent,
   HostComponent,
   HostText,
   Fragment,
-} from "./ReactWorkTags";
+} from "../fiber/ReactWorkTags";
 
 /** @type {Array<Object>} 收集所有待执行的 passive effect 对应的 fiber 节点 */
 let pendingPassiveEffects = [];
@@ -43,11 +43,12 @@ function commitWorker(wip) {
   // 处理 deletions: 删除旧 fiber 对应的 DOM
   if (wip.deletions) {
     const parentDOM = getParentDOM(wip);
+    const hostConfig = getHostConfig();
     wip.deletions.forEach((childToDelete) => {
       commitDeletion(childToDelete);
       const dom = getDeletionDom(childToDelete);
       if (dom && parentDOM) {
-        parentDOM.removeChild(dom);
+        hostConfig.removeChild(parentDOM, dom);
       }
     });
   }
@@ -133,13 +134,16 @@ function commitNode(wip) {
   const { flags, stateNode } = wip;
 
   // 接下来我们需要根据不同的 flags 做不同的操作
+  // 具体怎么落地由 hostConfig 决定，reconciler 只负责判断"要做什么"
+  const hostConfig = getHostConfig();
+
   if (flags & Placement && stateNode) {
-    parentNodeDOM.appendChild(wip.stateNode);
+    hostConfig.appendChild(parentNodeDOM, stateNode);
   }
 
   if (flags & Update && stateNode) {
     // 这里就应该是更新属性的操作了
-    updateNode(stateNode, wip.alternate.memoizedProps, wip.props);
+    hostConfig.commitUpdate(stateNode, wip.alternate.memoizedProps, wip.props);
   }
 }
 
